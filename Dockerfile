@@ -8,7 +8,7 @@ RUN apt-get update && apt-get install -y \
     --no-install-recommends \
  && rm -rf /var/lib/apt/lists/*
 
-RUN pip install --no-cache-dir docoreai==2.4.0 && \
+RUN pip install --no-cache-dir docoreai==2.4.1 && \
     pip uninstall -y torch torchvision torchaudio 2>/dev/null || true
 
 ENV DOCOREAI_ENV_PATH=/app/data

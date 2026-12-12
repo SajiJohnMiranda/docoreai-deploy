@@ -66,9 +66,18 @@ def main():
             (value, category, key),
         )
         if cur.rowcount == 0:
+            _v = value.strip()
+            if _v.lower() in ("true", "false"):
+                vtype = "bool"
+            elif _v.lstrip("-").isdigit():
+                vtype = "int"
+            elif _v.lstrip("-").replace(".", "", 1).isdigit():
+                vtype = "float"
+            else:
+                vtype = "string"
             cur.execute(
-                f"INSERT INTO {TABLE} (category, config_key, config_value) VALUES (?, ?, ?)",
-                (category, key, value),
+                f"INSERT INTO {TABLE} (category, config_key, config_value, default_value, value_type) VALUES (?, ?, ?, ?, ?)",
+                (category, key, value, value, vtype),
             )
 
     # Apply governance settings

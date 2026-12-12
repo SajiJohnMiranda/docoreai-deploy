@@ -1,26 +1,17 @@
-FROM python:3.13-slim
+FROM ghcr.io/sajijohnmiranda/docoreai-deploy-pwc-base:v1
 
-RUN apt-get update && apt-get install -y \
-    libgl1 \
-    libegl1 \
-    libfontconfig1 \
-    libgomp1 \
-    --no-install-recommends \
- && rm -rf /var/lib/apt/lists/*
-
-RUN pip install --no-cache-dir docoreai==2.4.1 && \
-    pip uninstall -y torch torchvision torchaudio 2>/dev/null || true
-
+RUN pip install --no-cache-dir --no-deps docoreai==2.8.5
+    
 ENV DOCOREAI_ENV_PATH=/app/data
 ENV DOCOREAI_CONFIG_DIR=/app/configs
 
 WORKDIR /app
+ARG DOCOREAI_CONFIG_REF=unknown
+ENV DOCOREAI_CONFIG_REF=${DOCOREAI_CONFIG_REF}
 
 #COPY entrypoint.sh /entrypoint.sh
 COPY apply_config.py /app/apply_config.py
 COPY configs/ /app/configs/
 
-RUN mkdir -p /app/data \
- #&& chmod +x /entrypoint.sh
-
+RUN mkdir -p /app/data
 #ENTRYPOINT ["/entrypoint.sh"]

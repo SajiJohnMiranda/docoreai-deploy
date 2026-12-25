@@ -1,6 +1,6 @@
 FROM ghcr.io/sajijohnmiranda/docoreai-deploy-pwc-base:v1
 
-RUN pip install --no-cache-dir --no-deps docoreai==2.8.5
+RUN pip install --no-cache-dir --no-deps docoreai==2.8.6
     
 ENV DOCOREAI_ENV_PATH=/app/data
 ENV DOCOREAI_CONFIG_DIR=/app/configs

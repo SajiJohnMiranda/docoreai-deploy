@@ -5,5 +5,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
  && rm -rf /var/lib/apt/lists/*
 
 # Install DoCoreAI to pull in all its dependencies, then remove DoCoreAI and torch
-RUN pip install --no-cache-dir docoreai==2.8.5 \
+RUN pip install --no-cache-dir docoreai==2.8.6 \
  && pip uninstall -y docoreai torch

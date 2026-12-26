@@ -42,7 +42,7 @@ jobs:
       - name: Smoke test and print installed versions
         run: |
           docker run --rm ${{ env.IMAGE }}:${{ inputs.tag }} \
-            python -c "import fastapi, wrapt, sentence_transformers; print('imports ok')"
+            python -c "import fastapi, wrapt; from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2', local_files_only=True); print('imports and MiniLM ok')"
           echo "==== pip freeze (copy into requirements.txt to pin) ===="
           docker run --rm ${{ env.IMAGE }}:${{ inputs.tag }} pip freeze
 

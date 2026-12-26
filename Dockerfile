@@ -1,6 +1,9 @@
-FROM ghcr.io/sajijohnmiranda/docoreai-deploy-pwc-base:v1
+ARG BASE_TAG=v1
+FROM ghcr.io/sajijohnmiranda/docoreai-deploy-base:${BASE_TAG}
 
-RUN pip install --no-cache-dir --no-deps docoreai==2.8.6
+ARG DOCOREAI_VERSION=2.8.6
+
+RUN pip install --no-cache-dir --no-deps docoreai==${DOCOREAI_VERSION} && pip check
     
 ENV DOCOREAI_ENV_PATH=/app/data
 ENV DOCOREAI_CONFIG_DIR=/app/configs

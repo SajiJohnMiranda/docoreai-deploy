@@ -28,7 +28,11 @@ def main():
     client = os.environ.get("DOCOREAI_CLIENT_ID", "").strip()
     env = os.environ.get("DOCOREAI_ENV", "").strip()
 
-    if not client or not env:
+    if bool(client) != bool(env):
+        print("ERROR: set both DOCOREAI_CLIENT_ID and DOCOREAI_ENV, not just one", file=sys.stderr)
+        return 1
+
+    if not client and not env:
         # Backward compatibility: legacy DOCOREAI_CLIENT_ENV_ID={client}_{env}
         legacy = os.environ.get("DOCOREAI_CLIENT_ENV_ID", "").strip()
         parts = legacy.split("_", 1)

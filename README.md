@@ -1,0 +1,30 @@
+# docoreai-deploy
+
+Template for running DoCoreAI inside a client's AI app container.
+Start a client from this template, then add that client's config.
+
+## Layout
+- `Dockerfile.base` + `requirements.txt`: dependencies image (rebuilt rarely).
+- `Dockerfile`: adds the pinned DoCoreAI SDK, `apply_config.py` and `configs/`.
+- `apply_config.py`: writes the CSV config into DoCoreAI's DB on every container start.
+- `configs/defaults.csv`: settings every client inherits.
+- `configs/clients/<client>/<client>-<env>.csv`: that client's overrides.
+
+## Env vars (set on the container)
+- `DOCOREAI_CLIENT_ID`: client folder name, e.g. `acme`
+- `DOCOREAI_ENV`: environment, e.g. `prod`
+- (legacy) `DOCOREAI_CLIENT_ENV_ID=acme_prod` still works as a fallback.
+
+## Config file rules
+- Columns: `category,config_key,config_value` plus an optional `comments`.
+- Every row needs a non-empty value. Do not use `#` comment lines.
+- Values in the client file override `defaults.csv`.
+- The CSV is the only source of production config.
+
+## Onboard a new client
+1. Create `configs/clients/<client>/<client>-<env>.csv` (copy `clients/sample`).
+2. Keep only that client's files in their copy of this repo.
+3. Build the base image once: `docker build -f Dockerfile.base -t ghcr.io/<owner>/docoreai-deploy-base:v1 .` and push it.
+4. Build the deploy image: `docker build --build-arg DOCOREAI_CONFIG_REF=$(git rev-parse --short HEAD) -t ghcr.io/<owner>/docoreai-deploy-<client>:<version> .`
+5. The client's app image is built FROM that pinned version, not `:main`.
+6. Set `DOCOREAI_CLIENT_ID` and `DOCOREAI_ENV` on the container.

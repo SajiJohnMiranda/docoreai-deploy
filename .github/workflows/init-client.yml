@@ -1,0 +1,95 @@
+name: Initialize client
+
+on:
+  workflow_dispatch:
+    inputs:
+      client:
+        description: "Client id: lowercase letters, digits, hyphens (e.g. xyz)"
+        required: true
+      env:
+        description: "Environment"
+        required: true
+        default: "prod"
+
+permissions:
+  contents: write
+
+jobs:
+  init:
+    # Runs only in client repos made from the template, never in the template itself.
+    if: github.repository != 'SajiJohnMiranda/docoreai-deploy'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Initialize
+        env:
+          CLIENT: ${{ inputs.client }}
+          ENVNAME: ${{ inputs.env }}
+        run: |
+          set -euo pipefail
+
+          re='^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'
+          [[ "$CLIENT" =~ $re ]] || { echo "Invalid client id: $CLIENT"; exit 1; }
+          [[ "$ENVNAME" =~ $re ]] || { echo "Invalid env: $ENVNAME"; exit 1; }
+          [ "$CLIENT" != "sample" ] || { echo "Client id cannot be 'sample'"; exit 1; }
+
+          REPO="${GITHUB_REPOSITORY#*/}"
+          if [ "${REPO,,}" != "docoreai-deploy-${CLIENT}" ]; then
+            echo "Repo name must be docoreai-deploy-${CLIENT}, but it is ${REPO}"
+            exit 1
+          fi
+
+          DIR="configs/clients/${CLIENT}"
+          if [ -d "$DIR" ]; then
+            echo "Already initialized: $DIR exists"
+            exit 1
+          fi
+          [ -f configs/clients/sample/sample-prod.csv ] || { echo "sample-prod.csv not found"; exit 1; }
+
+          mkdir -p "$DIR"
+          cp configs/clients/sample/sample-prod.csv "${DIR}/${CLIENT}-${ENVNAME}.csv"
+          rm -rf configs/clients/sample
+
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          cat > README.md <<'EOF'
+          # docoreai-deploy-__CLIENT__
+
+          DoCoreAI deployment layer for **__CLIENT__**, created from the DoCoreAI deploy template.
+
+          ## What is here
+          - `configs/defaults.csv`: DoCoreAI defaults.
+          - `configs/clients/__CLIENT__/__CLIENT__-__ENV__.csv`: this client's settings. Edit this file to change config.
+          - `Dockerfile`, `apply_config.py`: build the deploy image on the published base image.
+
+          ## Config rules
+          - Columns: `category,config_key,config_value` plus an optional `comments`.
+          - Every row needs a non-empty value. No `#` comment lines.
+          - Never put API keys or passwords in a CSV. Use container env vars or a secret store.
+
+          ## Container env vars
+          - `DOCOREAI_CLIENT_ID=__CLIENT__`
+          - `DOCOREAI_ENV=__ENV__`
+
+          ## Build and publish
+          Actions > Build deploy image > Run workflow, and enter a version such as `1.0.0`.
+          This publishes `__IMAGE__:<version>` and `__IMAGE__:<commit>`.
+
+          ## Using it in the app
+          Build the app image FROM `__IMAGE__:<version>`, never a moving tag.
+          The image sets no ENTRYPOINT, so the app's entrypoint must do this on every start:
+          1. Check `DOCOREAI_CLIENT_ID` and `DOCOREAI_ENV`, and that the CSV above exists.
+          2. Restore the DB from backup if configured.
+          3. `docoreai init`
+          4. `python /app/apply_config.py`
+          5. `docoreai clear_cache`
+          6. Start DoCoreAI (`docoreai-fed start`) and wait for `docoreai_autopatch.pth`.
+          7. Start the app.
+          EOF
+          sed -i -e "s|__CLIENT__|${CLIENT}|g" -e "s|__ENV__|${ENVNAME}|g" -e "s|__IMAGE__|${IMAGE}|g" README.md
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Initialize client ${CLIENT}"
+          git push

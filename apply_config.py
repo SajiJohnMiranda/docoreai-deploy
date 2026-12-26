@@ -25,18 +25,18 @@ def read_config_file(path):
 
 def main():
     config_dir = Path(os.environ.get("DOCOREAI_CONFIG_DIR", "/app/configs"))
-    client_env_id = os.environ.get("DOCOREAI_CLIENT_ENV_ID", "").strip()
+    client = os.environ.get("DOCOREAI_CLIENT_ID", "").strip()
+    env = os.environ.get("DOCOREAI_ENV", "").strip()
 
-    if not client_env_id:
-        print("ERROR: DOCOREAI_CLIENT_ENV_ID is not set", file=sys.stderr)
-        return 1
-
-    parts = client_env_id.split("_", 1)
-    if len(parts) != 2:
-        print(f"ERROR: DOCOREAI_CLIENT_ENV_ID must be {{client}}_{{env}}, got: {client_env_id}", file=sys.stderr)
-        return 1
-
-    client, env = parts
+    if not client or not env:
+        # Backward compatibility: legacy DOCOREAI_CLIENT_ENV_ID={client}_{env}
+        legacy = os.environ.get("DOCOREAI_CLIENT_ENV_ID", "").strip()
+        parts = legacy.split("_", 1)
+        if len(parts) != 2 or not all(parts):
+            print("ERROR: set DOCOREAI_CLIENT_ID and DOCOREAI_ENV "
+                  "(or legacy DOCOREAI_CLIENT_ENV_ID={client}_{env})", file=sys.stderr)
+            return 1
+        client, env = parts    
 
     defaults_path = config_dir / "defaults.csv"
     client_path = config_dir / "clients" / client / f"{client}-{env}.csv"

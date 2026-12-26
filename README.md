@@ -37,7 +37,7 @@ A working example is `entrypoint.sh` in `pwc-groq-ai-app`.
 ## Onboard a new client
 1. Create `configs/clients/<client>/<client>-<env>.csv` (copy `clients/sample`).
 2. Keep only that client's files in their copy of this repo.
-3. Build the base image once: `docker build -f Dockerfile.base -t ghcr.io/<owner>/docoreai-deploy-base:v1 .` and push it.
+3. The base image is built and published by DoCoreAI. Clients do not build it. To publish a new one: `docker build -f Dockerfile.base -t ghcr.io/<owner>/docoreai-deploy-base:<tag> .` then push it.
 4. Build the deploy image: `docker build --build-arg DOCOREAI_CONFIG_REF=$(git rev-parse --short HEAD) -t ghcr.io/<owner>/docoreai-deploy-<client>:<version> .`
 5. The client's app image is built FROM that pinned version, not `:main`.
 6. Set `DOCOREAI_CLIENT_ID` and `DOCOREAI_ENV` on the container.

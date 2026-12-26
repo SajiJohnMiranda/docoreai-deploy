@@ -1,3 +1,10 @@
-category,config_key,config_value
-learning_window,mandatory_floor_days,3
-learning_window,prompt_threshold,200
+category,config_key,config_value,comments
+learning_window,mandatory_floor_days,3,Overrides defaults.csv. Any key you leave out inherits the default.
+learning_window,prompt_threshold,200,Overrides defaults.csv
+soft_limit,target_reduction_pct,0.3,Optional override
+tool_pruning,enabled,true,Optional feature
+tool_pruning,msg_threshold_agg,0.85,Optional feature
+tool_pruning,max_entries,10000,Optional feature
+client_info,enabled,true,Records who and where each call came from (caller_context)
+client_info,keys,"client_info_authorized_by,client_info_approval_ref,client_info_user_id,client_info_user_ip",Header names to capture
+client_info,capture_headers,true,Needed for the keys above

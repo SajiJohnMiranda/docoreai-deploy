@@ -20,6 +20,7 @@ Start a client from this template, then add that client's config.
 - Every row needs a non-empty value. Do not use `#` comment lines.
 - Values in the client file override `defaults.csv`.
 - The CSV is the only source of production config.
+- Never put API keys, passwords or other secrets in a CSV. Use container env vars or a secret store.
 
 ## Onboard a new client
 1. Create `configs/clients/<client>/<client>-<env>.csv` (copy `clients/sample`).

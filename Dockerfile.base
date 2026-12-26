@@ -4,6 +4,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1 libegl1 libfontconfig1 libgomp1 \
  && rm -rf /var/lib/apt/lists/*
 
-# Install DoCoreAI to pull in all its dependencies, then remove DoCoreAI and torch
-RUN pip install --no-cache-dir docoreai==2.8.6 \
- && pip uninstall -y docoreai torch
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt

@@ -77,7 +77,7 @@ nvidia-nvshmem-cu13==3.8.0
 nvidia-nvtx==13.2.86
 openai
 anthropic
-opentelemetry-api==1.46.2
+opentelemetry-api
 packaging==26.4
 pandas==3.1.2
 pillow==13.0.0

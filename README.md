@@ -1,10 +1,18 @@
 # DoCoreAI — Container Deployment
 
+DoCoreAI is a privacy-first SDK that predicts and controls LLM API spend in real
+time. It runs inside your own application's container, in the same Python
+environment as your app, and measures every LLM call automatically. **No proxy.
+No gateway. No application code changes. Prompts never leave your environment.**
+
 DoCoreAI governs your LLM spend from **inside** your own application's
 container. Your app image is built on top of the DoCoreAI image, so DoCoreAI
 runs in the same container — and the same Python process — as your app, and
 measures every LLM call automatically. **No application code changes. Prompts
 never leave your environment.**
+
+Your app image is built on top of the DoCoreAI image.
+Website: [docoreai.com](https://docoreai.com) · Docs: [docoreai.com/docs](https://docoreai.com/docs) · PyPI: [pypi.org/project/docoreai](https://pypi.org/project/docoreai/)
 
 This guide covers how deployment works, how to integrate DoCoreAI into your app,
 the environment variables to set, and how to deploy, verify, and troubleshoot.
@@ -15,8 +23,10 @@ the environment variables to set, and how to deploy, verify, and troubleshoot.
   or gateway — your app still calls the LLM provider directly.
 - **Privacy-first.** Only cost and token metadata is recorded. Prompt and
   response content never leaves your environment.
-- **Fails open.** If DoCoreAI can't start, your app keeps serving requests — you
-  lose only cost governance until it's back.
+- - **Fails open while running.** If DoCoreAI has an error while your app is running,
+  your LLM calls still go through.
+- **Stops at startup if not ready.** If DoCoreAI is not ready in 60 seconds, the
+  container stops, so your app never runs without governance by mistake.
 - **No code changes.** DoCoreAI attaches to your LLM calls automatically at
   startup.
 
@@ -82,7 +92,9 @@ ungoverned.
 
 In your application's `Dockerfile`, **replace** your existing `FROM` line with
 your DoCoreAI image, and put `docoreai-run` in front of your start command.
-Nothing else in your Dockerfile changes.
+Nothing else in your Dockerfile changes, as long as your app works on Python 3.12
+or later. DoCoreAI requires Python >= 3.12, and your app runs on the Python in
+the DoCoreAI image. Your own `pip install` steps still run on top of it.
 
 ```dockerfile
 ARG DEPLOY_VERSION=<version>
@@ -173,21 +185,27 @@ healthy and every LLM call is now governed.
 | Container won't start | `DOCOREAI_CLIENT_ID` and `DOCOREAI_ENV` are set and match the values DoCoreAI gave you |
 | No `DoCoreAI ready.` within 60s | The container fails on purpose. Capture the logs and contact DoCoreAI support |
 | App runs but no cost data | Your start command is `docoreai-run ...` (not the app directly), and your image is built `FROM` your DoCoreAI image |
-| Need to roll back | Redeploy your previous image tag. DoCoreAI fails open, so your app keeps serving even if DoCoreAI can't start |
+| Need to roll back | Redeploy your previous image tag |
 
 ## Privacy
 
 DoCoreAI extracts only metadata, locally. Prompt and response content is never
 stored or sent.
 
-| Data | Stored locally | Sent to DoCoreAI cloud |
+| Data | Stored locally | Sent anywhere |
 |---|---|---|
 | Prompt content | Never | Never |
 | Response content | Never | Never |
-| Token counts | Yes | Aggregated |
-| Cost per request | Yes | Aggregated |
-| Latency | Yes | Aggregated |
-| Model name | Yes | Aggregated |
+| Token counts, cost per request, latency, model name | Yes | Depends on your configuration (see below) |
+
+Where the metadata goes depends on your configuration:
+
+| Configuration | Where the metadata goes |
+|---|---|
+| Azure Log Analytics | Your own Azure Log Analytics workspace |
+| DoCoreAI cloud | Aggregated metadata goes to DoCoreAI cloud |
+
+Your configuration is set in your DoCoreAI image. Ask DoCoreAI which one applies to you.
 
 ## Support
 

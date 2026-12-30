@@ -23,7 +23,7 @@ the environment variables to set, and how to deploy, verify, and troubleshoot.
   or gateway — your app still calls the LLM provider directly.
 - **Privacy-first.** Only cost and token metadata is recorded. Prompt and
   response content never leaves your environment.
-- - **Fails open while running.** If DoCoreAI has an error while your app is running,
+- **Fails open while running.** If DoCoreAI has an error while your app is running,
   your LLM calls still go through.
 - **Stops at startup if not ready.** If DoCoreAI is not ready in 60 seconds, the
   container stops, so your app never runs without governance by mistake.

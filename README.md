@@ -1,114 +1,115 @@
-# docoreai-deploy
+# DoCoreAI — Container Deployment
 
-Template repo for packaging **DoCoreAI** into a per-client image. A client's AI
-app is built **on top of** this image, so DoCoreAI runs in the same container and
-the same Python process as the app — with no application code changes.
+DoCoreAI governs your LLM spend from **inside** your own application's
+container. You build your app image on top of the DoCoreAI image, so DoCoreAI
+runs in the same container as your app and measures every LLM call
+automatically. **No application code changes. Prompts never leave your
+environment.**
 
-This repo is the **template**. Each client gets their own copy named
-`docoreai-deploy-<client>` (e.g. `docoreai-deploy-acme`), carrying only that
-client's config.
+## Overview
 
-## Image layers
+- **One container.** Your app and DoCoreAI run together, built from the DoCoreAI
+  image. DoCoreAI is not a proxy or gateway — your app still calls the LLM
+  provider directly.
+- **Privacy-first.** Only cost and token metadata is recorded. Prompt and
+  response content never leaves your environment.
+- **Fails open.** If DoCoreAI ever can't start, your app keeps serving requests —
+  you simply lose cost governance until it's back.
+- **No code changes.** DoCoreAI attaches to your LLM calls automatically at
+  startup.
 
-Three images, built in order:
+## How it works
 
-| Image | Built by | Rebuilt | Contents |
-|---|---|---|---|
-| `docoreai-deploy-base` | DoCoreAI | Rarely | Python, all dependencies, the baked embedding model |
-| `docoreai-deploy-<client>` | DoCoreAI (this repo) | Per release | Base + pinned DoCoreAI SDK, `apply_config.py`, `configs/`, Litestream, `docoreai-start`, `docoreai-run` |
-| client app image | Client | Their releases | `FROM docoreai-deploy-<client>` + their app, started with `docoreai-run` |
+A single command, `docoreai-run`, starts DoCoreAI first, waits until it is
+ready, and only then starts your app:
 
-## What this image provides
+```
+container start  ->  docoreai-run  ->  DoCoreAI ready  ->  your app runs
+```
 
-Baked in and ready to use:
-- `docoreai-run` and `docoreai-start` on `PATH` (`/usr/local/bin`)
-- the pinned DoCoreAI SDK (installed, so the `.pth` patch is active for any Python in the image)
-- `apply_config.py` and the `configs/` folder
-- Litestream + `/etc/litestream.yml` (optional at runtime)
-- presets: `DOCOREAI_ENV_PATH=/app/data`, `DOCOREAI_CONFIG_DIR=/app/configs`
+## What DoCoreAI provides to you
 
-## Startup contract
+DoCoreAI builds and maintains your image — you don't build it. Before you deploy,
+you receive:
 
-The app image starts DoCoreAI by running `docoreai-run <app start command>`.
-There is **no `entrypoint.sh` in the app repo any more** — `docoreai-run` (baked
-into this image) handles it.
+- Your **image name and version** (e.g. `ghcr.io/.../docoreai-deploy-<you>:<version>`)
+- Your **`DOCOREAI_CLIENT_ID`** and **`DOCOREAI_ENV`** values
+- **Access to pull** the image
 
-`docoreai-run` calls `docoreai-start`, which on every container start:
-1. Checks `DOCOREAI_CLIENT_ID` and `DOCOREAI_ENV`, and that the client's CSV exists.
-2. Restores the DB from Azure Blob if Litestream is configured.
-3. `docoreai init`
-4. `python /app/apply_config.py`
-5. `docoreai clear_cache`
-6. Starts DoCoreAI (`docoreai-fed start`) and waits for `docoreai_autopatch.pth` (up to 60s).
+## Integrate (for developers)
 
-When DoCoreAI is ready, `docoreai-run` starts the app (wrapped in
-`litestream replicate` when Litestream is configured). If DoCoreAI is not ready
-within 60s, the container fails loudly instead of starting the app ungoverned.
-
-## Using it in the app repo
-
-In the client's app `Dockerfile`, build `FROM` the deploy image and put
-`docoreai-run` in front of the start command:
+In your application's `Dockerfile`, **replace** your existing `FROM` line with the
+DoCoreAI image, and put `docoreai-run` in front of your start command. Nothing
+else in your Dockerfile changes.
 
 ```dockerfile
 ARG DEPLOY_VERSION=<version>
-FROM ghcr.io/<owner>/docoreai-deploy-<client>:${DEPLOY_VERSION}
+FROM ghcr.io/<your-docoreai-image>:${DEPLOY_VERSION}
 
+# your application files, unchanged
 COPY . /app
 
+# docoreai-run starts DoCoreAI first (waits until ready), then your app
 CMD ["docoreai-run", "python", "/app/your_app.py"]
 ```
 
-Alternative: set `ENTRYPOINT ["docoreai-run"]` and keep the app's own `CMD` as
-the start command. Either way: exactly one base image, and one `CMD`.
+Two rules:
+- **One `FROM`.** A Dockerfile builds on one base image — replace your existing
+  `FROM`, don't add a second.
+- **One `CMD`.** Keep a single `CMD` with `docoreai-run` in front; Docker runs
+  only the last `CMD`.
 
 ## Environment variables
 
-Set on the container (not in the Dockerfile):
+Set these on the container in your platform (Azure Container Apps, ECS,
+Kubernetes, etc.) — not in the Dockerfile.
 
 | Variable | Required | Meaning |
 |---|---|---|
-| `DOCOREAI_CLIENT_ID` | Yes | Client folder name, e.g. `acme` |
+| `DOCOREAI_CLIENT_ID` | Yes | Your client id, e.g. `acme` |
 | `DOCOREAI_ENV` | Yes | Environment, e.g. `prod` |
-| `DOCOREAI_CLIENT_ENV_ID` | Legacy | `acme_prod` fallback if the two above are unset |
-| `DOCOREAI_ENV_PATH` | Preset | `/app/data` — set by the image, do not change |
-| `LITESTREAM_AZURE_ACCOUNT_NAME` | Optional | Enables DB restore/backup to Azure Blob |
-| `LITESTREAM_AZURE_ACCOUNT_KEY` | Optional | Azure Blob key (secret) |
-| `LITESTREAM_AZURE_CONTAINER` | Optional | Azure Blob container |
+| `LITESTREAM_AZURE_ACCOUNT_NAME` | Optional | Enables DB backup to Azure Blob (restart-safe) |
+| `LITESTREAM_AZURE_ACCOUNT_KEY` | Optional | Azure Blob key (store as a secret) |
+| `LITESTREAM_AZURE_CONTAINER` | Optional | Azure Blob container name |
 
-Secrets (LLM provider keys, DoCoreAI token) are passed as env vars from a secret
-store. Never put secrets in a CSV or the image.
+Secrets (LLM provider keys, your DoCoreAI token) are passed as environment
+variables from your platform's secret store, using the names DoCoreAI provides.
+**Never** put secrets in the image or Dockerfile.
 
-## Config files
+## Deploy and verify (for support)
 
-- `configs/defaults.csv` — settings every client inherits.
-- `configs/clients/<client>/<client>-<env>.csv` — that client's overrides.
+Build the image, deploy it with the variables above set, and check the container
+logs. You should see DoCoreAI report ready **before** your app starts:
 
-Rules:
-- Columns: `category,config_key,config_value` plus an optional `comments`.
-- Every row needs a non-empty value. Do not use `#` comment lines.
-- Values in the client file override `defaults.csv`.
-- The CSV is the only source of production config. No secrets in a CSV.
+```
+Starting DoCoreAI for client=acme env=prod
+Waiting for DoCoreAI to initialize...
+DoCoreAI ready.
+# ...then your app's normal startup line
+```
 
-## Onboard a new client
+If you see `DoCoreAI ready.` followed by your app starting, the deployment is
+healthy and every LLM call is now governed.
 
-1. **Create the client repo** from this template, named `docoreai-deploy-<client>`.
-2. **Initialize** — run the **Initialize client** workflow (Actions -> Initialize
-   client) with `client` and `env`. It creates
-   `configs/clients/<client>/<client>-<env>.csv` from the sample and removes the
-   sample. (Or copy it manually.)
-3. **Edit the client CSV** with that client's settings.
-4. **Build & publish** — run the **Build deploy image** workflow with a `version`
-   (e.g. `1.0.0`). It publishes `ghcr.io/<owner>/docoreai-deploy-<client>:<version>`
-   plus a commit-SHA tag. (A push to `main` also builds the commit tag.)
-5. **Hand over to the client**: the image name, the `<version>`, their
-   `DOCOREAI_CLIENT_ID` and `DOCOREAI_ENV`, and pull access.
+## What happens at startup
 
-> The **Build deploy image** and **Initialize client** workflows run only in a
-> client repo made from this template, not in the template repo itself.
+When the container starts, `docoreai-run` prepares DoCoreAI, then starts your
+app. Preparation (automatic) includes: loading your configuration, restoring the
+local database from backup if configured, starting the governance engine, and
+waiting until it is ready (up to 60 seconds). If it is not ready in time, the
+container stops with an error instead of running your app ungoverned.
 
-## Base image (rarely)
+## Troubleshooting
 
-The base image is built and published by DoCoreAI; clients never build it. To
-publish a new one, run the **Build base image** workflow with a tag (e.g. `v1`).
-The deploy image's `FROM` uses that tag via `BASE_TAG` (default `v1`).
+- **Container won't start** — confirm `DOCOREAI_CLIENT_ID` and `DOCOREAI_ENV` are
+  set and match the values DoCoreAI gave you.
+- **No `DoCoreAI ready.` in the logs within 60s** — the container fails on
+  purpose. Capture the logs and contact DoCoreAI support.
+- **App runs but no cost data** — confirm your start command is `docoreai-run ...`
+  (not the app directly), and that your image is built `FROM` the DoCoreAI image.
+- **Need to roll back** — redeploy your previous image tag. DoCoreAI fails open,
+  so your app keeps serving even if DoCoreAI can't start.
+
+## Support
+
+Questions or help with deployment: contact your DoCoreAI representative.

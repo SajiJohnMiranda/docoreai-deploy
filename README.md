@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://docoreai.com/wp-content/uploads/2026/06/cropped-docoreai_logo-2026_-66x66.png" alt="DoCoreAI Logo" width="75">
+  <img src="https://docoreai.com/wp-content/uploads/2026/06/docoreai_logo-2026_.png" alt="DoCoreAI Logo" width="75">
 </p>
 
 <h1 align="center">DoCoreAI — Container Deployment</h1>

@@ -191,4 +191,4 @@ stored or sent.
 
 ## Support
 
-Questions or help with deployment: contact your DoCoreAI representative.
+Questions or help with deployment: contact info@docoreai.com

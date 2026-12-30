@@ -1,43 +1,114 @@
 # docoreai-deploy
 
-Template for running DoCoreAI inside a client's AI app container.
-Start a client from this template, then add that client's config.
+Template repo for packaging **DoCoreAI** into a per-client image. A client's AI
+app is built **on top of** this image, so DoCoreAI runs in the same container and
+the same Python process as the app — with no application code changes.
 
-## Layout
-- `Dockerfile.base` + `requirements.txt`: dependencies image (rebuilt rarely).
-- `Dockerfile`: adds the pinned DoCoreAI SDK, `apply_config.py` and `configs/`.
-- `apply_config.py`: writes the CSV config into DoCoreAI's DB on every container start.
-- `configs/defaults.csv`: settings every client inherits.
-- `configs/clients/<client>/<client>-<env>.csv`: that client's overrides.
+This repo is the **template**. Each client gets their own copy named
+`docoreai-deploy-<client>` (e.g. `docoreai-deploy-acme`), carrying only that
+client's config.
 
-## Env vars (set on the container)
-- `DOCOREAI_CLIENT_ID`: client folder name, e.g. `acme`
-- `DOCOREAI_ENV`: environment, e.g. `prod`
-- (legacy) `DOCOREAI_CLIENT_ENV_ID=acme_prod` still works as a fallback.
+## Image layers
 
-## Config file rules
-- Columns: `category,config_key,config_value` plus an optional `comments`.
-- Every row needs a non-empty value. Do not use `#` comment lines.
-- Values in the client file override `defaults.csv`.
-- The CSV is the only source of production config.
-- Never put API keys, passwords or other secrets in a CSV. Use container env vars or a secret store.
+Three images, built in order:
+
+| Image | Built by | Rebuilt | Contents |
+|---|---|---|---|
+| `docoreai-deploy-base` | DoCoreAI | Rarely | Python, all dependencies, the baked embedding model |
+| `docoreai-deploy-<client>` | DoCoreAI (this repo) | Per release | Base + pinned DoCoreAI SDK, `apply_config.py`, `configs/`, Litestream, `docoreai-start`, `docoreai-run` |
+| client app image | Client | Their releases | `FROM docoreai-deploy-<client>` + their app, started with `docoreai-run` |
+
+## What this image provides
+
+Baked in and ready to use:
+- `docoreai-run` and `docoreai-start` on `PATH` (`/usr/local/bin`)
+- the pinned DoCoreAI SDK (installed, so the `.pth` patch is active for any Python in the image)
+- `apply_config.py` and the `configs/` folder
+- Litestream + `/etc/litestream.yml` (optional at runtime)
+- presets: `DOCOREAI_ENV_PATH=/app/data`, `DOCOREAI_CONFIG_DIR=/app/configs`
 
 ## Startup contract
-This image sets no ENTRYPOINT, so config is NOT applied automatically. The app repo's
-entrypoint must do this, in order, on every container start:
-1. Check `DOCOREAI_CLIENT_ID` and `DOCOREAI_ENV`, and that the client's CSV exists.
-2. Restore the DB from backup if one is configured (Litestream).
+
+The app image starts DoCoreAI by running `docoreai-run <app start command>`.
+There is **no `entrypoint.sh` in the app repo any more** — `docoreai-run` (baked
+into this image) handles it.
+
+`docoreai-run` calls `docoreai-start`, which on every container start:
+1. Checks `DOCOREAI_CLIENT_ID` and `DOCOREAI_ENV`, and that the client's CSV exists.
+2. Restores the DB from Azure Blob if Litestream is configured.
 3. `docoreai init`
 4. `python /app/apply_config.py`
 5. `docoreai clear_cache`
-6. Start DoCoreAI (`docoreai-fed start`) and wait for `docoreai_autopatch.pth` in site-packages.
-7. Start the client app.
-A working example is `entrypoint.sh` in `pwc-groq-ai-app`.
+6. Starts DoCoreAI (`docoreai-fed start`) and waits for `docoreai_autopatch.pth` (up to 60s).
+
+When DoCoreAI is ready, `docoreai-run` starts the app (wrapped in
+`litestream replicate` when Litestream is configured). If DoCoreAI is not ready
+within 60s, the container fails loudly instead of starting the app ungoverned.
+
+## Using it in the app repo
+
+In the client's app `Dockerfile`, build `FROM` the deploy image and put
+`docoreai-run` in front of the start command:
+
+```dockerfile
+ARG DEPLOY_VERSION=<version>
+FROM ghcr.io/<owner>/docoreai-deploy-<client>:${DEPLOY_VERSION}
+
+COPY . /app
+
+CMD ["docoreai-run", "python", "/app/your_app.py"]
+```
+
+Alternative: set `ENTRYPOINT ["docoreai-run"]` and keep the app's own `CMD` as
+the start command. Either way: exactly one base image, and one `CMD`.
+
+## Environment variables
+
+Set on the container (not in the Dockerfile):
+
+| Variable | Required | Meaning |
+|---|---|---|
+| `DOCOREAI_CLIENT_ID` | Yes | Client folder name, e.g. `acme` |
+| `DOCOREAI_ENV` | Yes | Environment, e.g. `prod` |
+| `DOCOREAI_CLIENT_ENV_ID` | Legacy | `acme_prod` fallback if the two above are unset |
+| `DOCOREAI_ENV_PATH` | Preset | `/app/data` — set by the image, do not change |
+| `LITESTREAM_AZURE_ACCOUNT_NAME` | Optional | Enables DB restore/backup to Azure Blob |
+| `LITESTREAM_AZURE_ACCOUNT_KEY` | Optional | Azure Blob key (secret) |
+| `LITESTREAM_AZURE_CONTAINER` | Optional | Azure Blob container |
+
+Secrets (LLM provider keys, DoCoreAI token) are passed as env vars from a secret
+store. Never put secrets in a CSV or the image.
+
+## Config files
+
+- `configs/defaults.csv` — settings every client inherits.
+- `configs/clients/<client>/<client>-<env>.csv` — that client's overrides.
+
+Rules:
+- Columns: `category,config_key,config_value` plus an optional `comments`.
+- Every row needs a non-empty value. Do not use `#` comment lines.
+- Values in the client file override `defaults.csv`.
+- The CSV is the only source of production config. No secrets in a CSV.
 
 ## Onboard a new client
-1. Create `configs/clients/<client>/<client>-<env>.csv` (copy `clients/sample`).
-2. Keep only that client's files in their copy of this repo.
-3. The base image is built and published by DoCoreAI. Clients do not build it. To publish a new one: `docker build -f Dockerfile.base -t ghcr.io/<owner>/docoreai-deploy-base:<tag> .` then push it.
-4. Build the deploy image: `docker build --build-arg DOCOREAI_CONFIG_REF=$(git rev-parse --short HEAD) -t ghcr.io/<owner>/docoreai-deploy-<client>:<version> .`
-5. The client's app image is built FROM that pinned version, not `:main`.
-6. Set `DOCOREAI_CLIENT_ID` and `DOCOREAI_ENV` on the container.
+
+1. **Create the client repo** from this template, named `docoreai-deploy-<client>`.
+2. **Initialize** — run the **Initialize client** workflow (Actions -> Initialize
+   client) with `client` and `env`. It creates
+   `configs/clients/<client>/<client>-<env>.csv` from the sample and removes the
+   sample. (Or copy it manually.)
+3. **Edit the client CSV** with that client's settings.
+4. **Build & publish** — run the **Build deploy image** workflow with a `version`
+   (e.g. `1.0.0`). It publishes `ghcr.io/<owner>/docoreai-deploy-<client>:<version>`
+   plus a commit-SHA tag. (A push to `main` also builds the commit tag.)
+5. **Hand over to the client**: the image name, the `<version>`, their
+   `DOCOREAI_CLIENT_ID` and `DOCOREAI_ENV`, and pull access.
+
+> The **Build deploy image** and **Initialize client** workflows run only in a
+> client repo made from this template, not in the template repo itself.
+
+## Base image (rarely)
+
+The base image is built and published by DoCoreAI; clients never build it. To
+publish a new one, run the **Build base image** workflow with a tag (e.g. `v1`).
+The deploy image's `FROM` uses that tag via `BASE_TAG` (default `v1`).

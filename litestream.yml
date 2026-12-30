@@ -1,0 +1,11 @@
+dbs:
+  - path: /app/data/config.db
+    replicas:
+      - type: abs
+        account-name: ${LITESTREAM_AZURE_ACCOUNT_NAME}
+        account-key: ${LITESTREAM_AZURE_ACCOUNT_KEY}
+        bucket: ${LITESTREAM_AZURE_CONTAINER}
+        path: docoreai/config.db
+        retention: 1080h
+        snapshot-interval: 5h
+        

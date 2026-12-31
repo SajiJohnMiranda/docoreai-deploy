@@ -34,7 +34,16 @@ echo "Starting DoCoreAI for client=$DOCOREAI_CLIENT_ID env=$DOCOREAI_ENV"
 docoreai init
 python /app/apply_config.py
 docoreai clear_cache
-docoreai-fed start &
+
+# Start the right engine for this client's profile (federal is the default)
+PROFILE="${DOCOREAI_DEPLOYMENT_PROFILE:-federal}"
+if [ "$PROFILE" = "org" ]; then
+    echo "Profile: org — starting docoreai"
+    docoreai start &
+else
+    echo "Profile: federal — starting docoreai-fed"
+    docoreai-fed start &
+fi
 
 PTH_FILE=$(python -c "import site; print(site.getsitepackages()[0])")/docoreai_autopatch.pth
 echo "Waiting for DoCoreAI to initialize..."

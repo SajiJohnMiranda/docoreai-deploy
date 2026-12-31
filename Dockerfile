@@ -8,6 +8,10 @@ RUN pip install --no-cache-dir --no-deps docoreai==${DOCOREAI_VERSION} && pip ch
 ENV DOCOREAI_ENV_PATH=/app/data
 ENV DOCOREAI_CONFIG_DIR=/app/configs
 
+# Deployment profile: federal (default) or org. Set per client at build time.
+ARG DOCOREAI_DEPLOYMENT_PROFILE=federal
+ENV DOCOREAI_DEPLOYMENT_PROFILE=${DOCOREAI_DEPLOYMENT_PROFILE}
+
 WORKDIR /app
 ARG DOCOREAI_CONFIG_REF=unknown
 ENV DOCOREAI_CONFIG_REF=${DOCOREAI_CONFIG_REF}

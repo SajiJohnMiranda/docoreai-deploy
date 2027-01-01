@@ -8,17 +8,12 @@ RUN pip install --no-cache-dir --no-deps docoreai==${DOCOREAI_VERSION} && pip ch
 ENV DOCOREAI_ENV_PATH=/app/data
 ENV DOCOREAI_CONFIG_DIR=/app/configs
 
-# Deployment profile: federal (default) or org. Edit this default per client repo.
-# Baked into a file at build time (not an ENV), so it can't be overridden at runtime.
-ARG DOCOREAI_DEPLOYMENT_PROFILE=federal
-RUN set -eu; \
-    case "$DOCOREAI_DEPLOYMENT_PROFILE" in \
-      org|federal) \
-        mkdir -p /etc/docoreai && \
-        printf '%s\n' "$DOCOREAI_DEPLOYMENT_PROFILE" > /etc/docoreai/deployment-profile ;; \
-      *) \
-        echo "ERROR: invalid DOCOREAI_DEPLOYMENT_PROFILE='$DOCOREAI_DEPLOYMENT_PROFILE' (expected org or federal)"; \
-        exit 1 ;; \
+# Deployment profile: edit the 'deployment-profile' file (one word: federal or org).
+# Baked into the image as a file, so it can't be overridden at runtime.
+COPY deployment-profile /etc/docoreai/deployment-profile
+RUN p=$(tr -d '[:space:]' < /etc/docoreai/deployment-profile); \
+    case "$p" in org|federal) ;; \
+      *) echo "ERROR: deployment-profile must be 'org' or 'federal', got '$p'"; exit 1 ;; \
     esac
 
 WORKDIR /app

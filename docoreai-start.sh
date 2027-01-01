@@ -35,13 +35,13 @@ docoreai init
 python /app/apply_config.py
 docoreai clear_cache
 
-# Read the DoCoreAI-controlled deployment profile (baked into the image as a file)
+# Read the deployment profile (baked into the image from the 'deployment-profile' file)
 PROFILE_FILE="/etc/docoreai/deployment-profile"
 if [ ! -r "$PROFILE_FILE" ]; then
     echo "ERROR: deployment profile missing ($PROFILE_FILE)"
     exit 1
 fi
-PROFILE=$(cat "$PROFILE_FILE")
+PROFILE=$(tr -d '[:space:]' < "$PROFILE_FILE")
 case "$PROFILE" in
     org)
         echo "Profile: org — starting docoreai"

@@ -35,15 +35,29 @@ docoreai init
 python /app/apply_config.py
 docoreai clear_cache
 
-# Start the right engine for this client's profile (federal is the default)
-PROFILE="${DOCOREAI_DEPLOYMENT_PROFILE:-federal}"
-if [ "$PROFILE" = "org" ]; then
-    echo "Profile: org — starting docoreai"
-    docoreai start &
-else
-    echo "Profile: federal — starting docoreai-fed"
-    docoreai-fed start &
+# Read the DoCoreAI-controlled deployment profile (baked into the image as a file)
+PROFILE_FILE="/etc/docoreai/deployment-profile"
+if [ ! -r "$PROFILE_FILE" ]; then
+    echo "ERROR: deployment profile missing ($PROFILE_FILE)"
+    exit 1
 fi
+PROFILE=$(cat "$PROFILE_FILE")
+case "$PROFILE" in
+    org)
+        echo "Profile: org — starting docoreai"
+        command -v docoreai >/dev/null 2>&1 || { echo "ERROR: docoreai command not found"; exit 1; }
+        docoreai start &
+        ;;
+    federal)
+        echo "Profile: federal — starting docoreai-fed"
+        command -v docoreai-fed >/dev/null 2>&1 || { echo "ERROR: docoreai-fed command not found"; exit 1; }
+        docoreai-fed start &
+        ;;
+    *)
+        echo "ERROR: invalid deployment profile: $PROFILE"
+        exit 1
+        ;;
+esac
 
 PTH_FILE=$(python -c "import site; print(site.getsitepackages()[0])")/docoreai_autopatch.pth
 echo "Waiting for DoCoreAI to initialize..."

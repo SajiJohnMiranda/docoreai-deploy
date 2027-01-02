@@ -22,7 +22,9 @@ on:
 permissions:
   contents: read
   packages: write
-
+concurrency:
+  group: deploy-${{ github.repository }}-${{ inputs.client_id }}-${{ inputs.environment }}
+  cancel-in-progress: false
 jobs:
   deploy:
     # The template itself never publishes; only partner repos made from it do.

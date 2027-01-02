@@ -16,6 +16,12 @@ RUN p=$(tr -d '[:space:]' < /etc/docoreai/deployment-profile); \
       *) echo "ERROR: deployment-profile must be 'org' or 'federal', got '$p'"; exit 1 ;; \
     esac
 
+# Customer identity, baked from the build so the container needs no DoCoreAI env vars.
+ARG DOCOREAI_CLIENT_ID
+ARG DOCOREAI_ENV
+ENV DOCOREAI_CLIENT_ID=${DOCOREAI_CLIENT_ID}
+ENV DOCOREAI_ENV=${DOCOREAI_ENV}
+
 WORKDIR /app
 ARG DOCOREAI_CONFIG_REF=unknown
 ENV DOCOREAI_CONFIG_REF=${DOCOREAI_CONFIG_REF}

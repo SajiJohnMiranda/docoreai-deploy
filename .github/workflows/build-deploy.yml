@@ -54,7 +54,25 @@ jobs:
 
           re='^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'
           [[ "$CLIENT" =~ $re ]] || { echo "Invalid customer id: $CLIENT"; exit 1; }
-          [[ "$VERSION" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || { echo "Invalid version: $VERSION"; exit 1; }
+
+          # Auto-increment the patch version when left blank
+          if [ -z "$VERSION" ]; then
+            OWNER="${GITHUB_REPOSITORY%%/*}"; PKG="${GITHUB_REPOSITORY##*/}"
+            LATEST=$(gh api --paginate "/users/${OWNER}/packages/container/${PKG}/versions" \
+              --jq '.[].metadata.container.tags[]' 2>/dev/null \
+              | grep -E "^${CLIENT}-${ENVNAME}-[0-9]+\.[0-9]+\.[0-9]+$" \
+              | sed -E "s/^${CLIENT}-${ENVNAME}-//" \
+              | sort -t. -k1,1n -k2,2n -k3,3n | tail -1 || true)
+            if [ -z "$LATEST" ]; then
+              VERSION="0.0.1"
+            else
+              MAJOR=${LATEST%%.*}; REST=${LATEST#*.}; MINOR=${REST%%.*}; PATCH=${REST##*.}
+              VERSION="${MAJOR}.${MINOR}.$((PATCH+1))"
+            fi
+            echo "Auto-selected version: $VERSION"
+          fi
+
+          [[ "$VERSION" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || { echo "Invalid version: $VERSION"; exit 1; }          
 
           CSV="configs/clients/${CLIENT}/${CLIENT}-${ENVNAME}.csv"
           PROFILE="configs/clients/${CLIENT}/deployment-profile"

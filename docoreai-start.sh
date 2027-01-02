@@ -25,9 +25,16 @@ mkdir -p /app/data
 # Restore DB from Azure Blob if Litestream is configured
 if [ -n "$LITESTREAM_AZURE_ACCOUNT_NAME" ]; then
     echo "Checking Azure Blob for existing DB backup..."
-    litestream restore -if-replica-exists -config /etc/litestream.yml /app/data/config.db \
-        && echo "DB restored from Azure Blob" \
-        || echo "No backup found — starting with a fresh DB"
+    if ! litestream restore -if-replica-exists -config /etc/litestream.yml /app/data/config.db; then
+        echo "ERROR: Litestream restore failed — check Azure credentials/connectivity."
+        echo "Refusing to start with a possibly-stale database."
+        exit 1
+    fi
+    if [ -f /app/data/config.db ]; then
+        echo "DB restored from Azure Blob."
+    else
+        echo "No existing backup — starting with a fresh DB."
+    fi
 fi
 
 echo "Starting DoCoreAI for client=$DOCOREAI_CLIENT_ID env=$DOCOREAI_ENV"

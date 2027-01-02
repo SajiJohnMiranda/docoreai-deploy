@@ -203,7 +203,7 @@ If `DoCoreAI ready.` appears, followed by your app starting, the deployment is h
 
 | Symptom                             | What to check                                                                                                                 |
 | :---------------------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
-| Container won't start               | `DOCOREAI_CLIENT_ID` and `DOCOREAI_ENV` are set and match the values DoCoreAI gave you                                       |
+| Container won't start               | You deployed the correct image tag for this customer/environment (e.g. `acme-prod-0.3.3`)                                    |
 | No `DoCoreAI ready.` within 60s     | The container fails on purpose. Capture the logs and contact DoCoreAI support                                                 |
 | App runs but no cost data           | Your start command is `docoreai-run ...` (not the app directly), and your image is built `FROM` your DoCoreAI image           |
 | Need to roll back                   | Redeploy your previous image tag                                                                                              |

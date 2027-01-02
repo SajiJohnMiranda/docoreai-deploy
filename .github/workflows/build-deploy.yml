@@ -64,11 +64,13 @@ jobs:
             else
               API_PATH="/users/${OWNER}/packages/container/${PKG}/versions"
             fi
-            LATEST=$(gh api --paginate "$API_PATH" \            
+            LATEST=$(gh api --paginate "$API_PATH" \
               --jq '.[].metadata.container.tags[]' 2>/dev/null \
               | grep -E "^${CLIENT}-${ENVNAME}-[0-9]+\.[0-9]+\.[0-9]+$" \
               | sed -E "s/^${CLIENT}-${ENVNAME}-//" \
-              | sort -t. -k1,1n -k2,2n -k3,3n | tail -1 || true)
+              | sort -t. -k1,1n -k2,2n -k3,3n \
+              | tail -1 || true)
+          
             if [ -z "$LATEST" ]; then
               VERSION="0.0.1"
             else

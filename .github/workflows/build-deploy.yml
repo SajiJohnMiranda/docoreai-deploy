@@ -1,13 +1,22 @@
 name: Build deploy image
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
+      client_id:
+        description: "Customer ID under configs/clients/ (e.g. acme)"
+        required: true
+      environment:
+        description: "Configuration environment"
+        type: choice
+        options:
+          - dev
+          - staging
+          - prod
+        required: true
       version:
-        description: "Version tag to add (e.g. 1.0.0). Leave empty for commit tag only."
-        required: false
+        description: "Image version (e.g. 0.3.2)"
+        required: true
       base_tag:
         description: "Base image tag"
         required: false
@@ -19,7 +28,7 @@ permissions:
 
 jobs:
   deploy:
-    # The template itself never publishes; only client repos made from it do.
+    # The template itself never publishes; only partner repos made from it do.
     if: github.repository != 'SajiJohnMiranda/docoreai-deploy'
     runs-on: ubuntu-latest
     steps:
@@ -33,26 +42,53 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Names and tags
-        id: n
+      - name: Build isolated context and tags
+        id: prep
         env:
+          CLIENT: ${{ inputs.client_id }}
+          ENVNAME: ${{ inputs.environment }}
           VERSION: ${{ inputs.version }}
         run: |
+          set -euo pipefail
+
+          re='^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'
+          [[ "$CLIENT" =~ $re ]] || { echo "Invalid customer id: $CLIENT"; exit 1; }
+          [[ "$VERSION" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || { echo "Invalid version: $VERSION"; exit 1; }
+
+          CSV="configs/clients/${CLIENT}/${CLIENT}-${ENVNAME}.csv"
+          PROFILE="configs/clients/${CLIENT}/deployment-profile"
+          [ -f "$CSV" ]     || { echo "ERROR: config not found: $CSV"; exit 1; }
+          [ -f "$PROFILE" ] || { echo "ERROR: deployment-profile not found: $PROFILE"; exit 1; }
+          prof=$(tr -d '[:space:]' < "$PROFILE")
+          case "$prof" in org|federal) ;; *) echo "ERROR: $PROFILE must be 'org' or 'federal', got '$prof'"; exit 1 ;; esac
+
+          # Build a context that contains ONLY this customer's config + the shared files
+          CTX=build-context
+          rm -rf "$CTX"
+          mkdir -p "$CTX/configs/clients/${CLIENT}"
+          cp Dockerfile apply_config.py litestream.yml docoreai-start.sh docoreai-run.sh "$CTX/"
+          cp "$PROFILE" "$CTX/deployment-profile"
+          cp configs/defaults.csv "$CTX/configs/defaults.csv"
+          cp "$CSV" "$CTX/configs/clients/${CLIENT}/${CLIENT}-${ENVNAME}.csv"
+
           IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
           {
+            echo "context=$CTX"
             echo "tags<<EOF"
-            echo "${IMAGE}:${GITHUB_SHA}"
-            if [ -n "${VERSION}" ]; then echo "${IMAGE}:${VERSION}"; fi
+            echo "${IMAGE}:${CLIENT}-${ENVNAME}-${VERSION}"
+            echo "${IMAGE}:${CLIENT}-${ENVNAME}-${GITHUB_SHA}"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
       - uses: docker/build-push-action@v5
         with:
-          context: .
+          context: ${{ steps.prep.outputs.context }}
           push: true
           build-args: |
             BASE_TAG=${{ inputs.base_tag || 'v1' }}
             DOCOREAI_CONFIG_REF=${{ github.sha }}
-          tags: ${{ steps.n.outputs.tags }}
-          cache-from: type=gha,scope=deploy
-          cache-to: type=gha,mode=max,scope=deploy
+            DOCOREAI_CLIENT_ID=${{ inputs.client_id }}
+            DOCOREAI_ENV=${{ inputs.environment }}
+          tags: ${{ steps.prep.outputs.tags }}
+          cache-from: type=gha,scope=deploy-${{ inputs.client_id }}-${{ inputs.environment }}
+          cache-to: type=gha,mode=max,scope=deploy-${{ inputs.client_id }}-${{ inputs.environment }}

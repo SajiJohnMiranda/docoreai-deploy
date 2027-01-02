@@ -71,7 +71,7 @@ jobs:
               VERSION="0.0.1"
             else
               MAJOR=${LATEST%%.*}; REST=${LATEST#*.}; MINOR=${REST%%.*}; PATCH=${REST##*.}
-              VERSION="${MAJOR}.${MINOR}.$((PATCH+1))"
+              VERSION="${MAJOR}.${MINOR}.$((10#$PATCH + 1))"            
             fi
             echo "Auto-selected version: $VERSION"
           fi

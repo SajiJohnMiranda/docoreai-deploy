@@ -85,7 +85,7 @@ esac
 PTH_FILE=$(python -c "import site; print(site.getsitepackages()[0])")/docoreai_autopatch.pth
 echo "Waiting for DoCoreAI to initialize..."
 i=0
-until [ -f "$PTH_FILE" ]; do
+until [ -s "$PTH_FILE" ] && grep -q "import docore_ai.auto_patch" "$PTH_FILE" 2>/dev/null; do
     if ! kill -0 "$ENGINE_PID" 2>/dev/null; then
         echo "ERROR: DoCoreAI engine (pid $ENGINE_PID) exited during startup"
         exit 1

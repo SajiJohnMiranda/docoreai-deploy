@@ -128,7 +128,7 @@ When DoCoreAI is ready, `docoreai-run` starts your app (wrapped in continuous ba
 In your application's `Dockerfile`, **replace** your existing `FROM` line with your DoCoreAI image, and put `docoreai-run` in front of your start command. Nothing else in your Dockerfile changes, as long as your app works on Python 3.12 or later. DoCoreAI requires Python >= 3.12, and your app runs on the Python in the DoCoreAI image. Your own `pip install` steps still run on top of it.
 
 ```dockerfile
-ARG DEPLOY_VERSION=<version>
+ARG DEPLOY_VERSION=<customer>-<env>-<version>
 FROM ghcr.io/<your-docoreai-image>:${DEPLOY_VERSION}
 
 # your application files, unchanged

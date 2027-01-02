@@ -59,12 +59,14 @@ case "$PROFILE" in
         echo "Profile: org — starting docoreai"
         command -v docoreai >/dev/null 2>&1 || { echo "ERROR: docoreai command not found"; exit 1; }
         docoreai start &
+        ENGINE_PID=$!
         ;;
     federal)
         echo "Profile: federal — starting docoreai-fed"
         command -v docoreai-fed >/dev/null 2>&1 || { echo "ERROR: docoreai-fed command not found"; exit 1; }
         docoreai-fed start &
-        ;;
+        ENGINE_PID=$!
+        ;;        
     *)
         echo "ERROR: invalid deployment profile: $PROFILE"
         exit 1

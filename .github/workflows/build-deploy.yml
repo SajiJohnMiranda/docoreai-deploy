@@ -7,13 +7,10 @@ on:
         description: "Customer ID under configs/clients/ (e.g. acme)"
         required: true
       environment:
-        description: "Configuration environment"
-        type: choice
-        options:
-          - dev
-          - staging
-          - prod
+        description: "Configuration environment (e.g. prod, staging, qa)"
+        type: string
         required: true
+        default: prod
       version:
         description: "Image version (e.g. 0.3.2). Leave blank to auto-increment the patch."
         required: false
@@ -54,6 +51,7 @@ jobs:
 
           re='^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'
           [[ "$CLIENT" =~ $re ]] || { echo "Invalid customer id: $CLIENT"; exit 1; }
+          [[ "$ENVNAME" =~ $re ]] || { echo "Invalid environment: $ENVNAME"; exit 1; }
 
           # Auto-increment the patch version when left blank
           if [ -z "$VERSION" ]; then

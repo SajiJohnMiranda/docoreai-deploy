@@ -39,7 +39,7 @@ if [ "$_ls_set" -gt 0 ] && [ "$_ls_set" -lt 3 ]; then
 fi
 if [ "$_ls_set" -eq 3 ]; then
     echo "Checking Azure Blob for existing DB backup..."
-    if ! litestream restore -if-replica-exists -config /etc/litestream.yml /app/data/config.db; then
+    if ! litestream restore -if-db-not-exists -if-replica-exists -config /etc/litestream.yml /app/data/config.db; then
         echo "ERROR: Litestream restore failed — check Azure credentials/connectivity."
         echo "Refusing to start with a possibly-stale database."
         exit 1

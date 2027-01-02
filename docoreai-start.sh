@@ -77,6 +77,10 @@ PTH_FILE=$(python -c "import site; print(site.getsitepackages()[0])")/docoreai_a
 echo "Waiting for DoCoreAI to initialize..."
 i=0
 until [ -f "$PTH_FILE" ]; do
+    if ! kill -0 "$ENGINE_PID" 2>/dev/null; then
+        echo "ERROR: DoCoreAI engine (pid $ENGINE_PID) exited during startup"
+        exit 1
+    fi
     sleep 1
     i=$((i+1))
     if [ $i -ge 60 ]; then

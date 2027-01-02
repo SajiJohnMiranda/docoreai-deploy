@@ -21,8 +21,8 @@ ARG DOCOREAI_CLIENT_ID
 ARG DOCOREAI_ENV
 RUN set -eu; \
     [ -n "${DOCOREAI_CLIENT_ID:-}" ] || { echo "ERROR: DOCOREAI_CLIENT_ID build-arg is required"; exit 1; }; \
-    echo "${DOCOREAI_ENV:-}" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$' \
-      || { echo "ERROR: invalid DOCOREAI_ENV '${DOCOREAI_ENV:-}'"; exit 1; }; \
+    echo "$DOCOREAI_CLIENT_ID" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$' \
+      || { echo "ERROR: invalid DOCOREAI_CLIENT_ID '${DOCOREAI_CLIENT_ID}'"; exit 1; }; \
     mkdir -p /etc/docoreai; \
     printf '%s\n' "$DOCOREAI_CLIENT_ID" > /etc/docoreai/client-id; \
     printf '%s\n' "$DOCOREAI_ENV" > /etc/docoreai/environment

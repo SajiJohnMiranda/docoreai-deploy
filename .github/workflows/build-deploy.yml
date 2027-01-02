@@ -72,6 +72,13 @@ jobs:
           cp "$CSV" "$CTX/configs/clients/${CLIENT}/${CLIENT}-${ENVNAME}.csv"
 
           IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+
+          # Refuse to overwrite an already-published version tag
+          if docker manifest inspect "${IMAGE}:${CLIENT}-${ENVNAME}-${VERSION}" >/dev/null 2>&1; then
+            echo "ERROR: ${IMAGE}:${CLIENT}-${ENVNAME}-${VERSION} already exists — use a new version."
+            exit 1
+          fi
+
           {
             echo "context=$CTX"
             echo "tags<<EOF"

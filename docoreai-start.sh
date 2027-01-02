@@ -28,7 +28,16 @@ fi
 mkdir -p /app/data
 
 # Restore DB from Azure Blob if Litestream is configured
-if [ -n "$LITESTREAM_AZURE_ACCOUNT_NAME" ]; then
+# Require all three Azure backup vars together, or none
+_ls_set=0
+[ -n "$LITESTREAM_AZURE_ACCOUNT_NAME" ] && _ls_set=$((_ls_set+1))
+[ -n "$LITESTREAM_AZURE_ACCOUNT_KEY" ]  && _ls_set=$((_ls_set+1))
+[ -n "$LITESTREAM_AZURE_CONTAINER" ]    && _ls_set=$((_ls_set+1))
+if [ "$_ls_set" -gt 0 ] && [ "$_ls_set" -lt 3 ]; then
+    echo "ERROR: Litestream needs all of LITESTREAM_AZURE_ACCOUNT_NAME, _ACCOUNT_KEY, _CONTAINER (or none)"
+    exit 1
+fi
+if [ "$_ls_set" -eq 3 ]; then
     echo "Checking Azure Blob for existing DB backup..."
     if ! litestream restore -if-replica-exists -config /etc/litestream.yml /app/data/config.db; then
         echo "ERROR: Litestream restore failed — check Azure credentials/connectivity."

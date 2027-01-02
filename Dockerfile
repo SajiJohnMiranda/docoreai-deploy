@@ -19,6 +19,11 @@ RUN p=$(tr -d '[:space:]' < /etc/docoreai/deployment-profile); \
 # Customer identity, baked from the build so the container needs no DoCoreAI env vars.
 ARG DOCOREAI_CLIENT_ID
 ARG DOCOREAI_ENV
+RUN set -eu; \
+    [ -n "${DOCOREAI_CLIENT_ID:-}" ] || { echo "ERROR: DOCOREAI_CLIENT_ID build-arg is required"; exit 1; }; \
+    case "${DOCOREAI_ENV:-}" in dev|staging|prod) ;; \
+      *) echo "ERROR: DOCOREAI_ENV build-arg must be dev, staging or prod (got '${DOCOREAI_ENV:-}')"; exit 1 ;; \
+    esac
 ENV DOCOREAI_CLIENT_ID=${DOCOREAI_CLIENT_ID}
 ENV DOCOREAI_ENV=${DOCOREAI_ENV}
 

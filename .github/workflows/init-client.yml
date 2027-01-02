@@ -40,7 +40,9 @@ jobs:
 
           re='^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'
           [[ "$CLIENT" =~ $re ]] || { echo "Invalid customer id: $CLIENT"; exit 1; }
+          [[ "$ENVNAME" =~ $re ]] || { echo "Invalid environment: $ENVNAME"; exit 1; }
           [ "$CLIENT" != "sample" ] || { echo "Customer id cannot be 'sample'"; exit 1; }
+          
           [ -f configs/clients/sample/sample-prod.csv ] || { echo "sample-prod.csv not found"; exit 1; }
 
           DIR="configs/clients/${CLIENT}"

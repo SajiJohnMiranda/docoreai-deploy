@@ -3,13 +3,18 @@
 # Prepares DoCoreAI and returns when ready. Does NOT start the client app.
 set -e
 
-# Resolve client + env (legacy fallback kept)
-if [ -z "$DOCOREAI_CLIENT_ID" ] && [ -z "$DOCOREAI_ENV" ] && [ -n "$DOCOREAI_CLIENT_ENV_ID" ]; then
+# Customer identity is baked into the image as files — authoritative, and not
+# overridable by runtime environment variables.
+if [ -r /etc/docoreai/client-id ] && [ -r /etc/docoreai/environment ]; then
+    DOCOREAI_CLIENT_ID=$(tr -d '[:space:]' < /etc/docoreai/client-id)
+    DOCOREAI_ENV=$(tr -d '[:space:]' < /etc/docoreai/environment)
+elif [ -z "$DOCOREAI_CLIENT_ID" ] && [ -z "$DOCOREAI_ENV" ] && [ -n "$DOCOREAI_CLIENT_ENV_ID" ]; then
+    # Legacy fallback for older images
     DOCOREAI_CLIENT_ID=$(echo "$DOCOREAI_CLIENT_ENV_ID" | cut -d_ -f1)
     DOCOREAI_ENV=$(echo "$DOCOREAI_CLIENT_ENV_ID" | cut -d_ -f2-)
 fi
 if [ -z "$DOCOREAI_CLIENT_ID" ] || [ -z "$DOCOREAI_ENV" ]; then
-    echo "ERROR: set DOCOREAI_CLIENT_ID and DOCOREAI_ENV. Example: pwc and prod"
+    echo "ERROR: customer identity missing (no /etc/docoreai/client-id, and DOCOREAI_CLIENT_ID unset)"
     exit 1
 fi
 export DOCOREAI_CLIENT_ID DOCOREAI_ENV

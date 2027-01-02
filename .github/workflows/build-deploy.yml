@@ -48,6 +48,7 @@ jobs:
           CLIENT: ${{ inputs.client_id }}
           ENVNAME: ${{ inputs.environment }}
           VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
 

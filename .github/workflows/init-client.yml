@@ -7,9 +7,21 @@ on:
         description: "Customer ID: lowercase letters, digits, hyphens (e.g. acme)"
         required: true
       env:
-        description: "Environment"
+        description: "Configuration environment"
+        type: choice
+        options:
+          - dev
+          - staging
+          - prod
         required: true
-        default: "prod"
+        default: prod
+      profile:
+        description: "DoCoreAI deployment profile"
+        type: choice
+        options:
+          - org
+          - federal
+        required: true
 
 permissions:
   contents: write
@@ -26,12 +38,12 @@ jobs:
         env:
           CLIENT: ${{ inputs.client }}
           ENVNAME: ${{ inputs.env }}
+          PROFILE: ${{ inputs.profile }}
         run: |
           set -euo pipefail
 
           re='^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'
-          [[ "$CLIENT" =~ $re ]]  || { echo "Invalid customer id: $CLIENT"; exit 1; }
-          [[ "$ENVNAME" =~ $re ]] || { echo "Invalid env: $ENVNAME"; exit 1; }
+          [[ "$CLIENT" =~ $re ]] || { echo "Invalid customer id: $CLIENT"; exit 1; }
           [ "$CLIENT" != "sample" ] || { echo "Customer id cannot be 'sample'"; exit 1; }
           [ -f configs/clients/sample/sample-prod.csv ] || { echo "sample-prod.csv not found"; exit 1; }
 
@@ -44,11 +56,22 @@ jobs:
 
           mkdir -p "$DIR"
           cp configs/clients/sample/sample-prod.csv "$CSV"
-          # Create the customer's profile once (default federal — edit to 'org' if needed)
-          [ -f "${DIR}/deployment-profile" ] || printf 'federal\n' > "${DIR}/deployment-profile"
+
+          # Profile is set once per customer. Adding another env must not change it.
+          PROFILE_FILE="${DIR}/deployment-profile"
+          if [ -f "$PROFILE_FILE" ]; then
+            EXISTING=$(tr -d '[:space:]' < "$PROFILE_FILE")
+            if [ "$EXISTING" != "$PROFILE" ]; then
+              echo "ERROR: customer profile is already '$EXISTING'; cannot change to '$PROFILE' here."
+              echo "A profile change needs a deliberate administrative edit."
+              exit 1
+            fi
+          else
+            printf '%s\n' "$PROFILE" > "$PROFILE_FILE"
+          fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Add customer config ${CLIENT}-${ENVNAME}"
+          git commit -m "Add customer config ${CLIENT}-${ENVNAME} (${PROFILE})"
           git push

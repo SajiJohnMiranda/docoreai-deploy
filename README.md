@@ -87,9 +87,10 @@ You receive a **versioned** image (e.g. `:1.0.0`) from DoCoreAI — you don't bu
 
 DoCoreAI builds and maintains your image. Before you deploy, you receive:
 
-- Your **image name and version** (e.g. `ghcr.io/.../docoreai-deploy-<you>:<version>`)
-- Your **`DOCOREAI_CLIENT_ID`** and **`DOCOREAI_ENV`** values
+- Your **image name and tag** (e.g. `ghcr.io/.../docoreai-deploy-<partner>:<customer>-<env>-<version>`)
 - **Access to pull** the image
+
+Your customer id, environment and deployment profile are already baked into the image — you do not set them.
 
 ---
 

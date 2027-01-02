@@ -16,16 +16,17 @@ RUN p=$(tr -d '[:space:]' < /etc/docoreai/deployment-profile); \
       *) echo "ERROR: deployment-profile must be 'org' or 'federal', got '$p'"; exit 1 ;; \
     esac
 
-# Customer identity, baked from the build so the container needs no DoCoreAI env vars.
+# Customer identity, baked into files at build time so it can't be overridden at runtime.
 ARG DOCOREAI_CLIENT_ID
 ARG DOCOREAI_ENV
 RUN set -eu; \
     [ -n "${DOCOREAI_CLIENT_ID:-}" ] || { echo "ERROR: DOCOREAI_CLIENT_ID build-arg is required"; exit 1; }; \
     case "${DOCOREAI_ENV:-}" in dev|staging|prod) ;; \
       *) echo "ERROR: DOCOREAI_ENV build-arg must be dev, staging or prod (got '${DOCOREAI_ENV:-}')"; exit 1 ;; \
-    esac
-ENV DOCOREAI_CLIENT_ID=${DOCOREAI_CLIENT_ID}
-ENV DOCOREAI_ENV=${DOCOREAI_ENV}
+    esac; \
+    mkdir -p /etc/docoreai; \
+    printf '%s\n' "$DOCOREAI_CLIENT_ID" > /etc/docoreai/client-id; \
+    printf '%s\n' "$DOCOREAI_ENV" > /etc/docoreai/environment
 
 WORKDIR /app
 ARG DOCOREAI_CONFIG_REF=unknown

@@ -153,12 +153,7 @@ Set these on the container in your platform (Azure Container Apps, ECS, Kubernet
 
 ### Required
 
-| Variable              | Meaning                            |
-| :-------------------- | :--------------------------------- |
-| `DOCOREAI_CLIENT_ID`  | Your client id, e.g. `acme`        |
-| `DOCOREAI_ENV`        | Environment to run, e.g. `prod`    |
-
-> **Legacy fallback:** `DOCOREAI_CLIENT_ENV_ID=acme_prod` still works if the two above are unset. Prefer the two separate variables.
+**None.** Your customer id, environment and deployment profile are **baked into the image** at build time, so you do not set `DOCOREAI_CLIENT_ID` or `DOCOREAI_ENV` — the image already knows which customer and environment it is.
 
 ### Preset by the Image (do not change)
 

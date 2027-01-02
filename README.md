@@ -112,7 +112,7 @@ Your app starts DoCoreAI with one command: `docoreai-run <your start command>`. 
 
 On every container start, `docoreai-run` runs `docoreai-start`, which:
 
-1. Checks `DOCOREAI_CLIENT_ID` and `DOCOREAI_ENV`, and that your configuration is present.
+1. Reads the customer identity and environment baked into the image, and checks that the matching configuration is present.
 2. Restores the local database from backup if Litestream is configured.
 3. Initializes DoCoreAI.
 4. Applies your configuration.

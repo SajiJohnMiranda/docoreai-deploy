@@ -3,6 +3,11 @@
 # Runs DoCoreAI first (blocks until ready), then starts the client app.
 set -e
 
+if [ "$#" -eq 0 ]; then
+    echo "ERROR: no application start command supplied to docoreai-run"
+    exit 1
+fi
+
 docoreai-start
 
 _ls_set=0

@@ -1,10 +1,10 @@
-name: Initialize client
+name: Add customer configuration
 
 on:
   workflow_dispatch:
     inputs:
       client:
-        description: "Client id: lowercase letters, digits, hyphens (e.g. xyz)"
+        description: "Customer ID: lowercase letters, digits, hyphens (e.g. acme)"
         required: true
       env:
         description: "Environment"
@@ -15,14 +15,14 @@ permissions:
   contents: write
 
 jobs:
-  init:
-    # Runs only in client repos made from the template, never in the template itself.
+  add:
+    # Runs only in partner repos made from the template, never in the template itself.
     if: github.repository != 'SajiJohnMiranda/docoreai-deploy'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Initialize
+      - name: Add customer config
         env:
           CLIENT: ${{ inputs.client }}
           ENVNAME: ${{ inputs.env }}
@@ -30,69 +30,25 @@ jobs:
           set -euo pipefail
 
           re='^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'
-          [[ "$CLIENT" =~ $re ]] || { echo "Invalid client id: $CLIENT"; exit 1; }
+          [[ "$CLIENT" =~ $re ]]  || { echo "Invalid customer id: $CLIENT"; exit 1; }
           [[ "$ENVNAME" =~ $re ]] || { echo "Invalid env: $ENVNAME"; exit 1; }
-          [ "$CLIENT" != "sample" ] || { echo "Client id cannot be 'sample'"; exit 1; }
-
-          REPO="${GITHUB_REPOSITORY#*/}"
-          if [ "${REPO,,}" != "docoreai-deploy-${CLIENT}" ]; then
-            echo "Repo name must be docoreai-deploy-${CLIENT}, but it is ${REPO}"
-            exit 1
-          fi
-
-          DIR="configs/clients/${CLIENT}"
-          if [ -d "$DIR" ]; then
-            echo "Already initialized: $DIR exists"
-            exit 1
-          fi
+          [ "$CLIENT" != "sample" ] || { echo "Customer id cannot be 'sample'"; exit 1; }
           [ -f configs/clients/sample/sample-prod.csv ] || { echo "sample-prod.csv not found"; exit 1; }
 
+          DIR="configs/clients/${CLIENT}"
+          CSV="${DIR}/${CLIENT}-${ENVNAME}.csv"
+          if [ -f "$CSV" ]; then
+            echo "Already exists: $CSV"
+            exit 1
+          fi
+
           mkdir -p "$DIR"
-          cp configs/clients/sample/sample-prod.csv "${DIR}/${CLIENT}-${ENVNAME}.csv"
-          rm -rf configs/clients/sample
-
-          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
-          cat > README.md <<'EOF'
-          # docoreai-deploy-__CLIENT__
-
-          DoCoreAI deployment layer for **__CLIENT__**, created from the DoCoreAI deploy template.
-
-          ## What is here
-          - `configs/defaults.csv`: DoCoreAI defaults.
-          - `configs/clients/__CLIENT__/__CLIENT__-__ENV__.csv`: this client's settings. Edit this file to change config.
-          - `Dockerfile`, `apply_config.py`: build the deploy image on the published base image.
-
-          ## Config rules
-          - Columns: `category,config_key,config_value` plus an optional `comments`.
-          - Every row needs a non-empty value. No `#` comment lines.
-          - Never put API keys or passwords in a CSV. Use container env vars or a secret store.
-
-          ## Container env vars
-          - `DOCOREAI_CLIENT_ID=__CLIENT__`
-          - `DOCOREAI_ENV=__ENV__`
-
-          ## Build and publish
-          Actions > Build deploy image > Run workflow, and enter a version such as `1.0.0`.
-          This publishes `__IMAGE__:<version>` and `__IMAGE__:<commit>`.
-
-          ## Using it in the app
-          Build the app image FROM `__IMAGE__:<version>`, never a moving tag.
-          Replace your existing FROM line with these three lines at the top of your Dockerfile:
-
-          ```dockerfile
-          ARG DEPLOY_VERSION=<version>
-          FROM __IMAGE__:${DEPLOY_VERSION}
-          ENTRYPOINT ["docoreai-run"]
-          ```
-
-          Keep your app's normal CMD below (for example `CMD ["python", "app.py"]`).
-          `docoreai-run` starts DoCoreAI first, waits until it is ready, then runs your app.
-          Do not add another ENTRYPOINT in your Dockerfile — it would override DoCoreAI's.
-          EOF
-          sed -i -e "s|__CLIENT__|${CLIENT}|g" -e "s|__ENV__|${ENVNAME}|g" -e "s|__IMAGE__|${IMAGE}|g" README.md
+          cp configs/clients/sample/sample-prod.csv "$CSV"
+          # Create the customer's profile once (default federal — edit to 'org' if needed)
+          [ -f "${DIR}/deployment-profile" ] || printf 'federal\n' > "${DIR}/deployment-profile"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Initialize client ${CLIENT}"
+          git commit -m "Add customer config ${CLIENT}-${ENVNAME}"
           git push

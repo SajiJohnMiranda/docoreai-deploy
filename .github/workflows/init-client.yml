@@ -77,14 +77,17 @@ jobs:
 
           ## Using it in the app
           Build the app image FROM `__IMAGE__:<version>`, never a moving tag.
-          The image sets no ENTRYPOINT, so the app's entrypoint must do this on every start:
-          1. Check `DOCOREAI_CLIENT_ID` and `DOCOREAI_ENV`, and that the CSV above exists.
-          2. Restore the DB from backup if configured.
-          3. `docoreai init`
-          4. `python /app/apply_config.py`
-          5. `docoreai clear_cache`
-          6. Start DoCoreAI (`docoreai-fed start`) and wait for `docoreai_autopatch.pth`.
-          7. Start the app.
+          Replace your existing FROM line with these three lines at the top of your Dockerfile:
+
+          ```dockerfile
+          ARG DEPLOY_VERSION=<version>
+          FROM __IMAGE__:${DEPLOY_VERSION}
+          ENTRYPOINT ["docoreai-run"]
+          ```
+
+          Keep your app's normal CMD below (for example `CMD ["python", "app.py"]`).
+          `docoreai-run` starts DoCoreAI first, waits until it is ready, then runs your app.
+          Do not add another ENTRYPOINT in your Dockerfile — it would override DoCoreAI's.
           EOF
           sed -i -e "s|__CLIENT__|${CLIENT}|g" -e "s|__ENV__|${ENVNAME}|g" -e "s|__IMAGE__|${IMAGE}|g" README.md
 

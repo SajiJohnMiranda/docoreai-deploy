@@ -56,7 +56,13 @@ jobs:
           # Auto-increment the patch version when left blank
           if [ -z "$VERSION" ]; then
             OWNER="${GITHUB_REPOSITORY%%/*}"; PKG="${GITHUB_REPOSITORY##*/}"
-            LATEST=$(gh api --paginate "/users/${OWNER}/packages/container/${PKG}/versions" \
+            OWNER_TYPE=$(gh api "/users/${OWNER}" --jq '.type' 2>/dev/null || echo User)
+            if [ "$OWNER_TYPE" = "Organization" ]; then
+              API_PATH="/orgs/${OWNER}/packages/container/${PKG}/versions"
+            else
+              API_PATH="/users/${OWNER}/packages/container/${PKG}/versions"
+            fi
+            LATEST=$(gh api --paginate "$API_PATH" \            
               --jq '.[].metadata.container.tags[]' 2>/dev/null \
               | grep -E "^${CLIENT}-${ENVNAME}-[0-9]+\.[0-9]+\.[0-9]+$" \
               | sed -E "s/^${CLIENT}-${ENVNAME}-//" \

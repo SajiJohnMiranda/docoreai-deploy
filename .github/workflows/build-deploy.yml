@@ -15,8 +15,8 @@ on:
           - prod
         required: true
       version:
-        description: "Image version (e.g. 0.3.2)"
-        required: true
+        description: "Image version (e.g. 0.3.2). Leave blank to auto-increment the patch."
+        required: false
       base_tag:
         description: "Base image tag"
         required: false
